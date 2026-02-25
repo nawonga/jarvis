@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PIPER_HOME="$ROOT/vendor/piper"
+
+export LD_LIBRARY_PATH="$PIPER_HOME:${LD_LIBRARY_PATH:-}"
+export ESPEAK_DATA_PATH="$PIPER_HOME/espeak-ng-data"
+
+exec "$PIPER_HOME/piper" "$@"

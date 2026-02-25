@@ -1,0 +1,66 @@
+# Jarvis runtime settings
+
+paths:
+  project_root: "."          # resolved relative to where jarvis is launched
+  db_path: "data/db/jarvis.db"
+  logs_dir: "data/logs"
+  cache_dir: "data/cache"
+
+runtime:
+  timezone: "Asia/Seoul"      # display timezone; storage should use UTC
+  language: "ko-KR"
+
+wakeword:
+  enabled: true
+  phrase: "자비스"
+
+integrations:
+  aqua_dcs:
+    base_url: "http://jm-pi:8000"   # can also be IP
+
+audio:
+  input_device: "plughw:CARD=USB,DEV=0"
+  # NOTE: In PipeWire environments, opening the raw hardware device (hw/plughw)
+  # can fail with "Device or resource busy". Prefer a virtual/default device.
+  output_device: "default:CARD=USB"
+
+assistant:
+  name: "페퍼포츠"
+  wake_word: "헤이페퍼"
+  wake_response: "페퍼입니다. 무엇을 도와드릴까요?"
+
+wakeword_engine:
+  provider: "porcupine"
+  keyword_path: "config/wakeword/hey_pepper_ko.ppn"
+  model_path: "config/wakeword/porcupine_params_ko.pv"
+  device_index: 1
+  sensitivity: 0.6
+
+stt_engine:
+  provider: "faster-whisper"
+  model_size: "base"
+  compute_type: "int8"
+  device: "cpu"
+  language: "ko"
+  beam_size: 1
+
+tts_engine:
+  # provider: "espeak" (reliable) | "piper" (better quality but ko can be unstable)
+  provider: "piper"
+
+  # eSpeak-ng (bundled in vendor/piper)
+  espeak_bin: "vendor/piper/espeak-ng"
+  espeak_voice: "ko"
+  espeak_speed: 140
+
+  # Piper (kept for experimentation)
+  voice: "ko_KO-kss_low"
+  model_path: "data/models/piper/bakeoff/ko_KO-kss_low.onnx"
+  config_path: "data/models/piper/bakeoff/ko_KO-kss_low.piper.json"
+  speaker: null
+
+gemini:
+  enabled: true
+  model: "gemini-flash-latest"
+  timeout_seconds: 20
+  max_output_tokens: 512

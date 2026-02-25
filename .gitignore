@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+.venv/
+venv/
+
+# Local secrets / env
+.env
+.env.*
+!.env.example
+
+# Python build artifacts
+build/
+dist/
+*.egg-info/
+
+# IDE/editor
+.vscode/
+.idea/
+
+# Runtime data (local-first)
+data/cache/
+data/logs/
+data/db/
+data/models/
+
+# Temporary/system files
+*.swp
+*.swo
+.DS_Store
