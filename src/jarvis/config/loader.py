@@ -64,7 +64,7 @@ class SttEngineSettings:
 
 @dataclass(frozen=True)
 class TtsEngineSettings:
-    # provider: "piper" | "espeak"
+    # provider: "piper" | "espeak" | "google"
     provider: str = "espeak"
 
     # Piper
@@ -76,6 +76,13 @@ class TtsEngineSettings:
     espeak_bin: Path = Path("vendor/piper/espeak-ng")
     espeak_voice: str = "ko"
     espeak_speed: int = 140
+
+    # Google Cloud TTS
+    google_language_code: str = "ko-KR"
+    google_voice_name: str = "ko-KR-Chirp3-HD-Aoede"
+    google_speaking_rate: float = 1.0
+    google_pitch: float = 0.0
+    wake_response_cache_wav: Path = Path("data/cache/wake_response_google.wav")
 
 
 @dataclass(frozen=True)
@@ -213,6 +220,14 @@ def load_settings(project_root: Path | None = None) -> Settings:
             ),
             espeak_voice=tts_engine_raw.get("espeak_voice", "ko"),
             espeak_speed=int(tts_engine_raw.get("espeak_speed", 140)),
+            google_language_code=tts_engine_raw.get("google_language_code", "ko-KR"),
+            google_voice_name=tts_engine_raw.get("google_voice_name", "ko-KR-Chirp3-HD-Aoede"),
+            google_speaking_rate=float(tts_engine_raw.get("google_speaking_rate", 1.0)),
+            google_pitch=float(tts_engine_raw.get("google_pitch", 0.0)),
+            wake_response_cache_wav=_resolve_path(
+                project_root,
+                tts_engine_raw.get("wake_response_cache_wav", "data/cache/wake_response_google.wav"),
+            ),
         ),
         gemini=GeminiSettings(
             enabled=bool(gemini_raw.get("enabled", False)),

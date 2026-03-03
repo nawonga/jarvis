@@ -14,6 +14,7 @@ import time
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 
 class TtsError(RuntimeError):
@@ -35,6 +36,16 @@ class EspeakTtsConfig:
     espeak_bin: Path
     voice: str = "ko"
     speed: int = 140
+    output_device: str | None = None
+    debug: bool = False
+
+
+@dataclass(frozen=True)
+class GoogleCloudTtsConfig:
+    language_code: str = "ko-KR"
+    voice_name: str = "ko-KR-Chirp3-HD-Aoede"
+    speaking_rate: float = 1.0
+    pitch: float = 0.0
     output_device: str | None = None
     debug: bool = False
 
@@ -101,6 +112,66 @@ class EspeakTtsEngine:
             _play_wav(out_wav, output_device=self.cfg.output_device)
 
 
+class GoogleCloudTtsEngine:
+    def __init__(self, cfg: GoogleCloudTtsConfig):
+        self.cfg = cfg
+        self._client = None
+
+    def _ensure_client(self):
+        if self._client is not None:
+            return self._client
+        try:
+            from google.cloud import texttospeech  # type: ignore
+        except Exception as e:
+            raise RuntimeError(
+                "Missing google-cloud-texttospeech. Install with: pip install google-cloud-texttospeech"
+            ) from e
+        self._client = texttospeech.TextToSpeechClient()
+        return self._client
+
+    def synthesize_to_wav(self, text: str, output_wav: Path) -> None:
+        client = self._ensure_client()
+        from google.cloud import texttospeech  # type: ignore
+
+        input_text = texttospeech.SynthesisInput(text=text)
+        voice = texttospeech.VoiceSelectionParams(
+            language_code=self.cfg.language_code,
+            name=self.cfg.voice_name,
+        )
+        audio_config = texttospeech.AudioConfig(
+            audio_encoding=texttospeech.AudioEncoding.LINEAR16,
+            speaking_rate=float(self.cfg.speaking_rate),
+            pitch=float(self.cfg.pitch),
+        )
+
+        response = client.synthesize_speech(
+            request={
+                "input": input_text,
+                "voice": voice,
+                "audio_config": audio_config,
+            }
+        )
+        output_wav.parent.mkdir(parents=True, exist_ok=True)
+        output_wav.write_bytes(response.audio_content)
+
+    def speak(self, text: str) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            out_wav = Path(td) / "tts.wav"
+            self.synthesize_to_wav(text, out_wav)
+            _play_wav(out_wav, output_device=self.cfg.output_device)
+
+    def speak_cached(self, wav_path: Path, fallback_text: str | None = None) -> None:
+        if wav_path.exists():
+            _play_wav(wav_path, output_device=self.cfg.output_device)
+            return
+        if fallback_text:
+            self.speak(fallback_text)
+            return
+        raise FileNotFoundError(f"Cached TTS wav not found: {wav_path}")
+
+
 def _play_wav(wav_path: Path, output_device: str | None) -> None:
     """Play wav with best-effort fallbacks.
 
@@ -140,10 +211,13 @@ def _play_wav(wav_path: Path, output_device: str | None) -> None:
 class TtsEngine:
     """Facade engine that can use a primary provider and optionally a fallback."""
 
+    class _Speaker(Protocol):
+        def speak(self, text: str) -> None: ...
+
     def __init__(
         self,
-        primary: PiperTtsEngine | EspeakTtsEngine,
-        fallback: PiperTtsEngine | EspeakTtsEngine | None = None,
+        primary: _Speaker,
+        fallback: _Speaker | None = None,
     ):
         self.primary = primary
         self.fallback = fallback

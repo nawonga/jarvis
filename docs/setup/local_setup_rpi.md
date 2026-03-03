@@ -171,6 +171,54 @@ chmod +x scripts/gemini_smoke_test.sh
 
 ---
 
+## Google Cloud TTS (primary) + local fallback
+
+현재 기본 컨셉은:
+- **Primary**: Google Cloud TTS
+- **Fallback**: 로컬 Piper (클라우드 장애/지연/인증 실패 시)
+
+### 1) Service Account JSON 배치 (git 밖)
+
+```bash
+mkdir -p /home/nawonga/.config/jarvis
+mv <YOUR_GCP_SERVICE_ACCOUNT_JSON>.json /home/nawonga/.config/jarvis/gcp-tts-sa.json
+chmod 600 /home/nawonga/.config/jarvis/gcp-tts-sa.json
+```
+
+### 2) secrets.env에 credentials 경로 등록
+
+`~/.config/jarvis/secrets.env`:
+
+```bash
+GOOGLE_APPLICATION_CREDENTIALS=/home/nawonga/.config/jarvis/gcp-tts-sa.json
+```
+
+Jarvis는 시작 시 `~/.config/jarvis/secrets.env`를 자동 로드합니다.
+
+### 3) settings 확인
+
+`config/settings.yaml`:
+
+```yaml
+tts_engine:
+  provider: "google"
+  google_language_code: "ko-KR"
+  google_voice_name: "ko-KR-Chirp3-HD-Aoede"
+  google_speaking_rate: 1.0
+  google_pitch: 0.0
+  wake_response_cache_wav: "data/cache/wake_response_google.wav"
+```
+
+### 4) Wake 응답 지연 최소화
+
+앱 시작 시 wake 응답 문구(`assistant.wake_response`)를 Google TTS로
+한 번 합성해 `wake_response_cache_wav`에 저장하고,
+wake 시에는 이 캐시를 즉시 재생합니다.
+
+즉, 네트워크 지연이 있어도 wake 첫 반응 지연을 줄일 수 있습니다.
+
+---
+
 ## Wake word ("헤이페퍼") smoke test
 
 Porcupine wakeword + TTS 반응을 가장 빠르게 검증하는 방법입니다.

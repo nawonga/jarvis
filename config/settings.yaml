@@ -45,8 +45,8 @@ stt_engine:
   beam_size: 1
 
 tts_engine:
-  # provider: "espeak" (reliable) | "piper" (better quality but ko can be unstable)
-  provider: "piper"
+  # provider: "google" (cloud, preferred) | "piper" | "espeak"
+  provider: "google"
 
   # eSpeak-ng (bundled in vendor/piper)
   espeak_bin: "vendor/piper/espeak-ng"
@@ -58,6 +58,13 @@ tts_engine:
   model_path: "data/models/piper/bakeoff/ko_KO-kss_low.onnx"
   config_path: "data/models/piper/bakeoff/ko_KO-kss_low.piper.json"
   speaker: null
+
+  # Google Cloud TTS (primary)
+  google_language_code: "ko-KR"
+  google_voice_name: "ko-KR-Wavenet-A"
+  google_speaking_rate: 1.0
+  google_pitch: 0.0
+  wake_response_cache_wav: "data/cache/wake_response_google.wav"
 
 gemini:
   enabled: true

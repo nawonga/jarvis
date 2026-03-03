@@ -340,3 +340,41 @@ JARVIS_SKIP_WAKEWORD=1 PYTHONPATH=src python -m jarvis.main
 ### 트러블슈팅/노트
 - Python 3.13: `audioop` 모듈 부재 → VAD RMS 계산은 순수 파이썬으로 구현
 - STT 체감 속도는 (1) 고정 녹음 시간 제거(VAD) (2) beam_size=1로 개선 폭이 큼
+
+---
+
+## M5 — Google Cloud TTS 전환(Cloud Primary) + Wake 응답 캐시 검증
+
+### 목표
+- Pepper 기본 음성을 로컬 TTS에서 **Google Cloud TTS 우선**으로 전환
+- 클라우드 장애/인증 실패 시 **로컬 Piper fallback** 유지
+- wake 응답 지연 최소화를 위해 **사전 합성 캐시(wav) 재생** 도입
+
+### 구현 요약
+- `src/jarvis/core/speech/tts.py`
+  - `GoogleCloudTtsEngine` / `GoogleCloudTtsConfig` 추가
+  - `synthesize_to_wav`, `speak`, `speak_cached` 구현
+- `src/jarvis/main.py`
+  - provider=`google`일 때 Google primary + Piper fallback
+  - 부팅 시 wake 응답 문구 prewarm(캐시 파일 생성)
+  - wake 시 캐시 wav 우선 재생
+- `src/jarvis/config/loader.py`
+  - Google TTS 설정 로더 필드 추가
+- `src/jarvis/config/secrets.py`
+  - `GOOGLE_APPLICATION_CREDENTIALS` 미설정 시
+    `~/.config/jarvis/gcp-tts-sa.json` 자동 fallback
+- `config/settings.yaml`
+  - `tts_engine.provider: "google"`
+  - 기본 voice: `ko-KR-Wavenet-A`
+
+### 런타임 검증 결과
+- 단독 GCP TTS 합성 성공:
+  - `data/cache/gcp_tts_manual_verify.wav`
+- Jarvis 부팅 로그 확인:
+  - `Google wake response cache ready: .../data/cache/wake_response_google.wav`
+
+### 운영 노트
+- 서비스 계정 JSON 권장 위치(깃 외부):
+  - `/home/nawonga/.config/jarvis/gcp-tts-sa.json`
+- 권한:
+  - `chmod 600 /home/nawonga/.config/jarvis/gcp-tts-sa.json`

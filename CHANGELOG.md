@@ -13,9 +13,11 @@
 - Runtime policy enforcement + audit logging
 - Conversation session (follow-up without wakeword, inactivity timeout)
 - VAD-like recording to reduce latency + Whisper tuning knobs (`beam_size`)
+- Google Cloud TTS engine (cloud-first) with local fallback and wake-response cache
 
 ### Changed
 - `config/settings.yaml`: STT defaults tuned (model_size=base, beam_size=1)
+- `config/settings.yaml`: TTS default provider switched to `google`
 
 ---
 

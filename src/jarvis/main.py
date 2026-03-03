@@ -26,6 +26,8 @@ from jarvis.core.wakeword.engine import WakewordConfig, WakewordEngine
 from jarvis.core.speech.tts import (
     EspeakTtsConfig,
     EspeakTtsEngine,
+    GoogleCloudTtsConfig,
+    GoogleCloudTtsEngine,
     PiperTtsConfig,
     PiperTtsEngine,
     TtsEngine,
@@ -89,9 +91,22 @@ def main() -> None:
             debug=False,
         )
     )
+    google_engine = GoogleCloudTtsEngine(
+        GoogleCloudTtsConfig(
+            language_code=settings.tts_engine.google_language_code,
+            voice_name=settings.tts_engine.google_voice_name,
+            speaking_rate=settings.tts_engine.google_speaking_rate,
+            pitch=settings.tts_engine.google_pitch,
+            output_device=settings.audio.output_device,
+            debug=False,
+        )
+    )
 
     if settings.tts_engine.provider.lower() == "piper":
         tts = TtsEngine(primary=piper_engine, fallback=espeak_engine)
+    elif settings.tts_engine.provider.lower() == "google":
+        # Cloud-first: Google TTS primary, local fallback when network/auth fails.
+        tts = TtsEngine(primary=google_engine, fallback=piper_engine)
     else:
         tts = TtsEngine(primary=espeak_engine, fallback=piper_engine)
 
@@ -133,6 +148,18 @@ def main() -> None:
         )
         wake = WakewordEngine(wake_cfg)
 
+    # Prewarm wake response for cloud TTS to reduce wake-time latency.
+    # If this fails, runtime still works via TtsEngine fallback.
+    if settings.tts_engine.provider.lower() == "google":
+        try:
+            google_engine.synthesize_to_wav(
+                settings.assistant.wake_response,
+                settings.tts_engine.wake_response_cache_wav,
+            )
+            logger.info("Google wake response cache ready: %s", settings.tts_engine.wake_response_cache_wav)
+        except Exception:
+            logger.exception("Failed to prewarm Google wake response cache")
+
     while True:
         # 1) Wait for wake word
         if not skip_wakeword:
@@ -155,7 +182,17 @@ def main() -> None:
         # - In wakeword mode: greet once, then keep listening for follow-up without wakeword.
         # - In dev mode(skip wakeword): do not greet; default is one-shot.
         if not skip_wakeword:
-            tts.speak(settings.assistant.wake_response)
+            if settings.tts_engine.provider.lower() == "google":
+                try:
+                    google_engine.speak_cached(
+                        settings.tts_engine.wake_response_cache_wav,
+                        fallback_text=settings.assistant.wake_response,
+                    )
+                except Exception:
+                    logger.exception("Cached wake response playback failed; using standard TTS")
+                    tts.speak(settings.assistant.wake_response)
+            else:
+                tts.speak(settings.assistant.wake_response)
         session_started_ts = time.time()
         last_activity_ts = session_started_ts
         turn = 0
