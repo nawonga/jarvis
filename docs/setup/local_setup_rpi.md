@@ -94,7 +94,30 @@ aplay -D plughw:CARD=USB,DEV=0 data/cache/tts_test.wav
 
 ---
 
-## STT smoke test (record → faster-whisper transcript)
+## STT (Cloud primary + local fallback)
+
+현재 기본 컨셉은:
+- **Primary**: Google Cloud STT
+- **Fallback**: local faster-whisper (네트워크/인증 실패 시)
+
+### settings 확인
+
+`config/settings.yaml`:
+
+```yaml
+stt_engine:
+  provider: "google"
+  google_language_code: "ko-KR"
+  google_model: "latest_short"
+
+  # local fallback
+  model_size: "base"
+  device: "cpu"
+  compute_type: "int8"
+  beam_size: 1
+```
+
+### STT smoke test (record → transcribe)
 
 ```bash
 cd /home/nawonga/Projects/jarvis
@@ -119,6 +142,12 @@ stt.start()
 print(stt.transcribe_wav(wav))
 PY
 ```
+
+### 참고: `arecord: Device or resource busy`
+
+PipeWire/ALSA 점유 충돌 시 간헐적으로 발생할 수 있습니다.
+현재 Jarvis는 녹음 실패를 예외 처리하고 짧게 대기 후 재시도합니다.
+지속 발생 시 입력 장치를 `plughw` 대신 `default`/`pulse` 계열로 조정해 보세요.
 
 ---
 
@@ -203,7 +232,7 @@ Jarvis는 시작 시 `~/.config/jarvis/secrets.env`를 자동 로드합니다.
 tts_engine:
   provider: "google"
   google_language_code: "ko-KR"
-  google_voice_name: "ko-KR-Chirp3-HD-Aoede"
+  google_voice_name: "ko-KR-Wavenet-A"
   google_speaking_rate: 1.0
   google_pitch: 0.0
   wake_response_cache_wav: "data/cache/wake_response_google.wav"

@@ -15,6 +15,9 @@ import os
 import urllib.request
 import urllib.error
 from dataclasses import dataclass
+from time import perf_counter
+
+from jarvis.storage.llm_usage import log_llm_request
 
 
 @dataclass(frozen=True)
@@ -31,6 +34,7 @@ class GeminiClient:
         self.cfg = cfg
 
     def generate(self, user_text: str, system_prompt: str) -> str:
+        started = perf_counter()
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError(
@@ -71,22 +75,42 @@ class GeminiClient:
                 body = resp.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="ignore")
+            log_llm_request(
+                system='jarvis', provider='google', model=model, success=False,
+                error_code=f'http_{e.code}', stop_reason='error',
+                latency_ms=int((perf_counter() - started) * 1000),
+                surface='voice', raw={'error': detail, 'user_text': user_text[:500]}
+            )
             raise RuntimeError(
                 f"Gemini HTTPError: {e.code} {e.reason}: {detail}\n"
                 "Tip: call ListModels to see available models for this API key."
             ) from e
         except Exception as e:
+            log_llm_request(
+                system='jarvis', provider='google', model=model, success=False,
+                error_code='request_failed', stop_reason='error',
+                latency_ms=int((perf_counter() - started) * 1000),
+                surface='voice', raw={'error': str(e), 'user_text': user_text[:500]}
+            )
             raise RuntimeError(f"Gemini request failed: {e}") from e
 
         data = json.loads(body)
-        # Response shape: candidates[0].content.parts[0].text
+        usage = data.get('usageMetadata') or {}
+        prompt_tokens = usage.get('promptTokenCount')
+        candidate_tokens = usage.get('candidatesTokenCount')
+        total_tokens = usage.get('totalTokenCount')
         try:
-            return (
-                data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            )
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
         except Exception:
-            # Fallback: return raw json for debugging
-            return json.dumps(data, ensure_ascii=False)
+            text = json.dumps(data, ensure_ascii=False)
+
+        log_llm_request(
+            system='jarvis', provider='google', model=model, success=True,
+            stop_reason='completed', latency_ms=int((perf_counter() - started) * 1000),
+            surface='voice', raw={'usageMetadata': usage, 'user_text': user_text[:500], 'response_preview': text[:500]},
+            input_tokens=prompt_tokens, output_tokens=candidate_tokens, total_tokens=total_tokens
+        )
+        return text
 
 
 DEFAULT_SYSTEM_PROMPT_KO = (

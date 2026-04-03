@@ -80,12 +80,23 @@ class WakewordEngine:
                 return
 
     def stop(self) -> None:
+        # Be defensive: stop/delete can occasionally throw while ALSA device
+        # is transitioning. We still want best-effort release of resources.
         try:
             if self._stream:
-                self._stream.stop()
-                self._stream.delete()
+                try:
+                    self._stream.stop()
+                except Exception:
+                    pass
+                try:
+                    self._stream.delete()
+                except Exception:
+                    pass
             if self._porcupine:
-                self._porcupine.delete()
+                try:
+                    self._porcupine.delete()
+                except Exception:
+                    pass
         finally:
             self._stream = None
             self._porcupine = None

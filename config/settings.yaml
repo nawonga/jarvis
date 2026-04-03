@@ -17,9 +17,16 @@ wakeword:
 integrations:
   aqua_dcs:
     base_url: "http://jm-pi:8000"   # can also be IP
+  openclaw:
+    enabled: true
+    hook_url: "http://127.0.0.1:18789/hooks/jarvis-voice"
+    token: "E5OgrjQJc4Rs-VCFbL90Oa0yWY54XBDj"
+    timeout_seconds: 10
 
 audio:
-  input_device: "plughw:CARD=USB,DEV=0"
+  # NOTE: On this host, `default` capture fails (Invalid argument).
+  # `dsnoop` allows shared capture and avoids most busy conflicts.
+  input_device: "dsnoop:CARD=USB,DEV=0"
   # NOTE: In PipeWire environments, opening the raw hardware device (hw/plughw)
   # can fail with "Device or resource busy". Prefer a virtual/default device.
   output_device: "default:CARD=USB"
@@ -29,6 +36,12 @@ assistant:
   wake_word: "헤이페퍼"
   wake_response: "페퍼입니다. 무엇을 도와드릴까요?"
 
+node:
+  node_id: "jarvis-living-room-rpi5"
+  zone: "living_room"
+  audio_origin: "living_room"
+  site_id: "mirai-home-01"
+
 wakeword_engine:
   provider: "porcupine"
   keyword_path: "config/wakeword/hey_pepper_ko.ppn"
@@ -37,12 +50,15 @@ wakeword_engine:
   sensitivity: 0.6
 
 stt_engine:
-  provider: "faster-whisper"
+  # provider: "google" (cloud, faster on Pi) | "faster-whisper" (local)
+  provider: "google"
   model_size: "base"
   compute_type: "int8"
   device: "cpu"
   language: "ko"
   beam_size: 1
+  google_language_code: "ko-KR"
+  google_model: "latest_short"
 
 tts_engine:
   # provider: "google" (cloud, preferred) | "piper" | "espeak"

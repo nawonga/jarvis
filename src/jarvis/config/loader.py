@@ -31,6 +31,14 @@ class AquaDcsIntegration:
 
 
 @dataclass(frozen=True)
+class OpenClawIngress:
+    enabled: bool = False
+    hook_url: str = "http://127.0.0.1:18789/hooks/jarvis-voice"
+    token: str = ""
+    timeout_seconds: float = 10.0
+
+
+@dataclass(frozen=True)
 class Audio:
     input_device: str | None = None
     output_device: str | None = None
@@ -44,6 +52,14 @@ class Assistant:
 
 
 @dataclass(frozen=True)
+class Node:
+    node_id: str = "jarvis-default"
+    zone: str = "unknown"
+    audio_origin: str = "unknown"
+    site_id: str = "mirai-home-01"
+
+
+@dataclass(frozen=True)
 class WakewordEngineSettings:
     provider: str = "porcupine"
     keyword_path: Path = Path("config/wakeword/pepper.ppn")
@@ -54,12 +70,15 @@ class WakewordEngineSettings:
 
 @dataclass(frozen=True)
 class SttEngineSettings:
+    # provider: "faster-whisper" | "google"
     provider: str = "faster-whisper"
     model_size: str = "small"
     device: str = "cpu"
     compute_type: str = "int8"
     language: str = "ko"
     beam_size: int = 1
+    google_language_code: str = "ko-KR"
+    google_model: str = "latest_short"
 
 
 @dataclass(frozen=True)
@@ -105,8 +124,10 @@ class Settings:
     timezone: str
     language: str
     aqua_dcs: AquaDcsIntegration
+    openclaw_ingress: OpenClawIngress
     audio: Audio
     assistant: Assistant
+    node: Node
     wakeword_engine: WakewordEngineSettings
     stt_engine: SttEngineSettings
     tts_engine: TtsEngineSettings
@@ -150,9 +171,11 @@ def load_settings(project_root: Path | None = None) -> Settings:
     runtime_raw = raw.get("runtime", {})
     integrations_raw = raw.get("integrations", {})
     aqua_raw = integrations_raw.get("aqua_dcs", {})
+    openclaw_raw = integrations_raw.get("openclaw", {})
 
     audio_raw = raw.get("audio", {})
     assistant_raw = raw.get("assistant", {})
+    node_raw = raw.get("node", {})
     wakeword_engine_raw = raw.get("wakeword_engine", {})
     stt_engine_raw = raw.get("stt_engine", {})
     tts_engine_raw = raw.get("tts_engine", {})
@@ -163,6 +186,12 @@ def load_settings(project_root: Path | None = None) -> Settings:
         timezone=runtime_raw.get("timezone", "Asia/Seoul"),
         language=runtime_raw.get("language", "ko-KR"),
         aqua_dcs=AquaDcsIntegration(base_url=aqua_raw.get("base_url", "http://jm-pi:8000")),
+        openclaw_ingress=OpenClawIngress(
+            enabled=bool(openclaw_raw.get("enabled", False)),
+            hook_url=openclaw_raw.get("hook_url", "http://127.0.0.1:18789/hooks/jarvis-voice"),
+            token=openclaw_raw.get("token", ""),
+            timeout_seconds=float(openclaw_raw.get("timeout_seconds", 10.0)),
+        ),
         audio=Audio(
             input_device=audio_raw.get("input_device"),
             output_device=audio_raw.get("output_device"),
@@ -174,16 +203,22 @@ def load_settings(project_root: Path | None = None) -> Settings:
                 "wake_response", "페퍼입니다. 무엇을 도와드릴까요?"
             ),
         ),
+        node=Node(
+            node_id=node_raw.get("node_id", "jarvis-default"),
+            zone=node_raw.get("zone", "unknown"),
+            audio_origin=node_raw.get("audio_origin", node_raw.get("zone", "unknown")),
+            site_id=node_raw.get("site_id", "mirai-home-01"),
+        ),
         wakeword_engine=WakewordEngineSettings(
             provider=wakeword_engine_raw.get("provider", "porcupine"),
             keyword_path=_resolve_path(
                 project_root, wakeword_engine_raw.get("keyword_path", "config/wakeword/pepper.ppn")
             ),
-        model_path=(
-            _resolve_path(project_root, wakeword_engine_raw["model_path"])
-            if wakeword_engine_raw.get("model_path")
-            else None
-        ),
+            model_path=(
+                _resolve_path(project_root, wakeword_engine_raw["model_path"])
+                if wakeword_engine_raw.get("model_path")
+                else None
+            ),
             device_index=(
                 int(wakeword_engine_raw["device_index"])
                 if wakeword_engine_raw.get("device_index") is not None
@@ -198,6 +233,8 @@ def load_settings(project_root: Path | None = None) -> Settings:
             compute_type=stt_engine_raw.get("compute_type", "int8"),
             language=stt_engine_raw.get("language", "ko"),
             beam_size=int(stt_engine_raw.get("beam_size", 1)),
+            google_language_code=stt_engine_raw.get("google_language_code", "ko-KR"),
+            google_model=stt_engine_raw.get("google_model", "latest_short"),
         ),
         tts_engine=TtsEngineSettings(
             provider=tts_engine_raw.get("provider", "espeak"),
